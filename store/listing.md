@@ -2,6 +2,8 @@
 
 Text used for the store listing, kept here so it stays in step with the code.
 
+Item ID: `dfchaidibnkafaglnojohocbekpidgbm`, listing: https://chromewebstore.google.com/detail/dfchaidibnkafaglnojohocbekpidgbm
+
 ## Summary (132 characters max)
 
 Loads the whole history of an X (Twitter) chat conversation and exports every message as JSON, TXT or CSV.

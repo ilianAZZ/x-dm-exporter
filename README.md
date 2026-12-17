@@ -1,5 +1,7 @@
 # DM Exporter for X
 
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/dfchaidibnkafaglnojohocbekpidgbm?label=Chrome%20Web%20Store)](https://chromewebstore.google.com/detail/dfchaidibnkafaglnojohocbekpidgbm)
+
 A small Chrome extension that loads the **whole history** of an X (Twitter) chat conversation and exports **every message** to JSON, TXT or CSV.
 
 X has no "export this conversation" button. Scrolling to the top by hand takes forever, and the page only keeps the messages that are on screen, so copying from the page misses most of them. This extension scrolls up for you and reads the messages from the app's own data.
@@ -12,7 +14,9 @@ X has no "export this conversation" button. Scrolling to the top by hand takes f
 
 ### From the Chrome Web Store
 
-Coming soon.
+[**DM Exporter for X** on the Chrome Web Store](https://chromewebstore.google.com/detail/dfchaidibnkafaglnojohocbekpidgbm)
+
+Submitted in December 2026 and waiting for Google's review: the link works once the extension is approved. Until then, install it from the source below.
 
 ### From the source
 
