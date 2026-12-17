@@ -1,4 +1,4 @@
-// X DM Exporter (XChat) - runs in the page's own JS world (MAIN) so it can
+// DM Exporter for X (XChat) - runs in the page's own JS world (MAIN) so it can
 // read React's internal fiber tree.
 //
 // Where things are (found with diag.js, Dec 2026):
@@ -421,7 +421,7 @@
       background: '#111', color: '#eee', border: '1px solid #333', borderRadius: '6px', font: '12px system-ui, sans-serif', display: 'none',
     });
     const title = document.createElement('div');
-    title.textContent = 'X DM Exporter';
+    title.textContent = 'DM Exporter for X';
     title.style.font = '700 13px system-ui, sans-serif';
     statusEl = document.createElement('div');
     statusEl.style.margin = '6px 0 8px';

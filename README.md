@@ -1,16 +1,22 @@
-# X DM Exporter
+# DM Exporter for X
 
 A small Chrome extension that loads the **whole history** of an X (Twitter) chat conversation and exports **every message** to JSON, TXT or CSV.
 
 X has no "export this conversation" button. Scrolling to the top by hand takes forever, and the page only keeps the messages that are on screen, so copying from the page misses most of them. This extension scrolls up for you and reads the messages from the app's own data.
 
-![The extension's panel on an X chat conversation (mockup, made-up conversation)](docs/screenshot.png)
+![The DM Exporter for X panel on an X chat conversation (mockup, made-up conversation)](docs/screenshot.png)
 
 <sub>Mockup with a made-up conversation, not a capture of a real account.</sub>
 
 ## Install
 
-The extension is not on the Chrome Web Store. Load it unpacked:
+### From the Chrome Web Store
+
+Coming soon.
+
+### From the source
+
+Load it unpacked:
 
 1. Download this repository (`git clone https://github.com/ilianAZZ/x-dm-exporter.git`, or **Code > Download ZIP** and unzip it).
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
@@ -85,6 +91,18 @@ If the extension stops working after an X update, [`tools/diag.js`](tools/diag.j
 The report contains short excerpts of your messages (cut to 60-80 characters). Read it before sharing it in an issue.
 
 The JSON export also ends with `_debugMessageShape` (the fields of one message object) and `_debugListComponents` (the components above the message list), which usually show what changed.
+
+## Privacy
+
+The extension collects nothing, sends nothing and stores nothing: see [PRIVACY.md](PRIVACY.md).
+
+## Publishing
+
+`store/` holds what the Chrome Web Store listing uses: the listing text ([`store/listing.md`](store/listing.md)), the 1280x800 screenshot and the 440x280 promo tile, made from [`docs/mockup.html`](docs/mockup.html) and [`store/promo.html`](store/promo.html). To build the package to upload:
+
+```bash
+zip -X dist/dm-exporter-for-x-$(jq -r .version manifest.json).zip manifest.json content.js icons/*.png
+```
 
 ## Disclaimer
 
