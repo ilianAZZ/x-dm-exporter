@@ -1,0 +1,6 @@
+.DS_Store
+*.zip
+xdm-diag*.json
+x-dm-*.json
+x-dm-*.txt
+x-dm-*.csv
