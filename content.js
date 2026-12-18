@@ -12,8 +12,8 @@
 (() => {
   if (window.__xdmx) return;
 
-  const S = (window.__xdmx = { msgs: new Map(), running: false, debugShape: null, loaders: new Set() });
-  const VERSION = '1.0.1'; // keep in step with manifest.json
+  const S = (window.__xdmx = { msgs: new Map(), running: false, debugShape: null, loaders: new Set(), textKey: null });
+  const VERSION = '1.0.2'; // keep in step with manifest.json
   const FR = /^fr\b/i.test(navigator.language || '');
   const T = FR
     ? { noList: 'Zone des messages introuvable : ouvre une conversation.', loading: (n, k) => `Remontée... ${n} messages${k ? ` (vérif ${k}/4)` : ''}`, done: (n, r) => `Terminé : ${n} messages (${r} avec données React). Exporte.`, me: 'Moi', media: 'média', ready: 'Prêt.', run: 'Remonter + extraire' }
@@ -171,19 +171,44 @@
   }
 
   // Fields of one message object (the React data of a message).
+  // First own field of o that is an object with the given key.
+  function ownObjectWith(o, key) {
+    for (const k of Object.keys(o)) {
+      let v;
+      try { v = o[k]; } catch { continue; }
+      if (v && typeof v === 'object' && !Array.isArray(v) && key in v) return v;
+    }
+    return null;
+  }
+
+  // Merge without letting an empty value overwrite one already found.
+  function merge(prev, next) {
+    const out = { ...(prev || {}) };
+    for (const k of Object.keys(next)) {
+      const v = next[k];
+      if (k === 'hasMedia') out[k] = !!(out[k] || v);
+      else if (v != null && v !== '' && !(k === 'found' && !v)) out[k] = v;
+      else if (!(k in out)) out[k] = v;
+    }
+    return out;
+  }
+
   function fromObject(o) {
     const rec = {};
-    if (!S.debugShape) S.debugShape = { ...shape(o), sender: shape(o.sender, -2) };
-    const s = o.sender;
+    if (!S.debugShape) S.debugShape = { ...shape(o), sender: shape(o.sender ?? ownObjectWith(o, 'userId'), -2) };
+    // Readable objects have `sender`; minified ones (ih3_1...) hold an object with a `userId` key.
+    const s = o.sender ?? ownObjectWith(o, 'userId');
     rec.senderId = idOf(s?.userId) ?? idOf(s) ?? null;
     if (s && typeof s === 'object') {
       for (const k of Object.keys(s)) if (/name|screen|handle/i.test(k) && typeof s[k] === 'string') rec.senderName = rec.senderName || s[k];
     }
     let text = o.messageText ?? o.text;
     if (text == null) for (const k of Object.keys(o)) if (/text/i.test(k) && typeof o[k] === 'string') { text = o[k]; break; }
+    if (text == null && S.textKey && typeof o[S.textKey] === 'string') text = o[S.textKey];
     rec.text = typeof text === 'string' ? text : str(text);
     // Exact when XChat keeps it as a Long or a string; a plain JS number this large is already rounded.
-    rec.seq = idOf(o.sequenceNumber?.num) ?? idOf(o.sequenceNumber) ?? (longs(o.sequenceNumber?.num ?? o.sequenceNumber)[0] ?? null);
+    const sq = o.sequenceNumber ?? ownObjectWith(o, 'num');
+    rec.seq = idOf(sq?.num) ?? idOf(sq) ?? (longs(sq?.num ?? sq)[0] ?? null);
     rec.time = timeOf(o);
     rec.isSent = typeof o.isSent === 'boolean' ? o.isSent : null;
     rec.hasMedia = rec.hasMedia || !!(o.attachments?.length || o.attachment || o.attachmentCategory);
@@ -200,7 +225,13 @@
     const r = (textEl || el).getBoundingClientRect();
     if (sc && r.width > 0 && r.width < sc.width * 0.9) rec.mine = (r.left + r.right) / 2 > (sc.left + sc.right) / 2;
     const o = messageObject(el, id);
-    if (o) Object.assign(rec, fromObject(o), { hasMedia: rec.hasMedia });
+    if (o) {
+      // Learn which (minified) field holds the text, from a message whose text is on screen.
+      if (!S.textKey && rec.domText && o.messageText == null) {
+        S.textKey = Object.keys(o).find((k) => o[k] === rec.domText) || null;
+      }
+      Object.assign(rec, merge(fromObject(o), { hasMedia: rec.hasMedia }));
+    }
     return rec;
   }
 
@@ -211,7 +242,7 @@
       if (!m) continue;
       const prev = S.msgs.get(m[1]);
       if (prev?.found && prev.domText != null) continue;
-      S.msgs.set(m[1], { ...(prev || {}), ...readMessage(root, el, m[1]) });
+      S.msgs.set(m[1], merge(prev, readMessage(root, el, m[1])));
     }
   }
 
@@ -258,7 +289,8 @@
       if (!id) continue;
       const prev = S.msgs.get(id);
       if (!prev) added++;
-      S.msgs.set(id, { ...(prev || {}), id, ...fromObject(o), domText: prev?.domText ?? null, hasMedia: prev?.hasMedia || fromObject(o).hasMedia });
+      const rec = fromObject(o);
+      S.msgs.set(id, merge(prev, { id, ...rec, hasMedia: prev?.hasMedia || rec.hasMedia }));
     }
     return { found: found.length, added };
   }
@@ -310,6 +342,7 @@
     S.running = true;
     S.msgs.clear();
     S.debugShape = null;
+    S.textKey = null;
     S.loaders = new Set();
     setBusy(true);
     try {
@@ -485,5 +518,5 @@
   else document.addEventListener('DOMContentLoaded', mountPanel);
 
   // Console: xdm.run(), xdm.messages(), xdm.exportJson(), xdm.state.debugShape
-  window.xdm = { probe: () => probe(chatRoot()?.querySelector('[data-testid="dm-message-scroller"]')), run, stop: () => (S.running = false), messages, exportJson, exportTxt, exportCsv, state: S };
+  window.xdm = { _test: { fromObject, merge, idOf }, probe: () => probe(chatRoot()?.querySelector('[data-testid="dm-message-scroller"]')), run, stop: () => (S.running = false), messages, exportJson, exportTxt, exportCsv, state: S };
 })();
