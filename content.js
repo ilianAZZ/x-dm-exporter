@@ -346,7 +346,6 @@
   }
 
   // --------------------------------------------------------------- export
-  // Missing values sort last.
   // Missing values sort last. Ids are exact strings or integers: compare as BigInt.
   const big = (v) => (typeof v === 'string' ? BigInt(v) : Number.isInteger(v) ? BigInt(v) : BigInt(Math.round(v || 0)));
   const cmp = (x, y) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : big(x) < big(y) ? -1 : big(x) > big(y) ? 1 : 0);
