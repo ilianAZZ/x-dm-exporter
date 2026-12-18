@@ -13,6 +13,7 @@
   if (window.__xdmx) return;
 
   const S = (window.__xdmx = { msgs: new Map(), running: false, debugShape: null, loaders: new Set() });
+  const VERSION = '1.0.1'; // keep in step with manifest.json
   const FR = /^fr\b/i.test(navigator.language || '');
   const T = FR
     ? { noList: 'Zone des messages introuvable : ouvre une conversation.', loading: (n, k) => `Remontée... ${n} messages${k ? ` (vérif ${k}/4)` : ''}`, done: (n, r) => `Terminé : ${n} messages (${r} avec données React). Exporte.`, me: 'Moi', media: 'média', ready: 'Prêt.', run: 'Remonter + extraire' }
@@ -181,7 +182,8 @@
     let text = o.messageText ?? o.text;
     if (text == null) for (const k of Object.keys(o)) if (/text/i.test(k) && typeof o[k] === 'string') { text = o[k]; break; }
     rec.text = typeof text === 'string' ? text : str(text);
-    rec.seq = idOf(o.sequenceNumber?.num) ?? idOf(o.sequenceNumber) ?? null;
+    // Exact when XChat keeps it as a Long or a string; a plain JS number this large is already rounded.
+    rec.seq = idOf(o.sequenceNumber?.num) ?? idOf(o.sequenceNumber) ?? (longs(o.sequenceNumber?.num ?? o.sequenceNumber)[0] ?? null);
     rec.time = timeOf(o);
     rec.isSent = typeof o.isSent === 'boolean' ? o.isSent : null;
     rec.hasMedia = rec.hasMedia || !!(o.attachments?.length || o.attachment || o.attachmentCategory);
@@ -345,7 +347,9 @@
 
   // --------------------------------------------------------------- export
   // Missing values sort last.
-  const cmp = (x, y) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : typeof x === 'string' ? (BigInt(x) < BigInt(y) ? -1 : BigInt(x) > BigInt(y) ? 1 : 0) : x - y);
+  // Missing values sort last. Ids are exact strings or integers: compare as BigInt.
+  const big = (v) => (typeof v === 'string' ? BigInt(v) : Number.isInteger(v) ? BigInt(v) : BigInt(Math.round(v || 0)));
+  const cmp = (x, y) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : big(x) < big(y) ? -1 : big(x) > big(y) ? 1 : 0);
 
   function messages() {
     return [...S.msgs.values()].sort(
@@ -463,7 +467,7 @@
       background: '#111', color: '#eee', border: '1px solid #333', borderRadius: '6px', font: '12px system-ui, sans-serif', display: 'none',
     });
     const title = document.createElement('div');
-    title.textContent = 'DM Exporter for X';
+    title.textContent = `DM Exporter for X v${VERSION}`;
     title.style.font = '700 13px system-ui, sans-serif';
     statusEl = document.createElement('div');
     statusEl.style.margin = '6px 0 8px';
