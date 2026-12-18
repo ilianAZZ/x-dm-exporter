@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DM Exporter for X",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Loads the whole history of an X (Twitter) chat conversation and exports every message as JSON, TXT or CSV.",
   "icons": {
     "16": "icons/icon16.png",

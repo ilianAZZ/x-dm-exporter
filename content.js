@@ -78,6 +78,34 @@
   }
 
   // First string (or number) found in a value, looking one level into objects.
+  // Exact id as a string: numeric string, number, bigint, Kotlin Long (an
+  // object holding two ints, low then high), or such a value wrapped in an
+  // object (XChat's UserId, SequenceNumber...). Keys containing "id" first.
+  function idOf(v, d = 0) {
+    if (v == null || d > 4) return null;
+    if (typeof v === 'string') return /^\d+$/.test(v) ? v : null;
+    if (typeof v === 'number') return Number.isSafeInteger(v) && v >= 0 ? String(v) : null;
+    if (typeof v === 'bigint') return v.toString();
+    if (typeof v !== 'object' || v instanceof Node) return null;
+    let keys;
+    try { keys = Object.keys(v); } catch { return null; }
+    const vals = keys.map((k) => v[k]);
+    const ints = vals.filter((x) => typeof x === 'number' && Number.isInteger(x));
+    if (ints.length === 2 && vals.length <= 3) {
+      const [lo, hi] = ints;
+      const n = (BigInt(hi) << 32n) + BigInt(lo >>> 0);
+      return n >= 0n ? n.toString() : null;
+    }
+    keys.sort((a, b) => /id|value|num/i.test(b) - /id|value|num/i.test(a));
+    for (const k of keys) {
+      let x;
+      try { x = v[k]; } catch { continue; }
+      const r = idOf(x, d + 1);
+      if (r) return r;
+    }
+    return null;
+  }
+
   function str(v) {
     if (v == null) return null;
     if (typeof v === 'string') return v || null;
@@ -144,16 +172,16 @@
   // Fields of one message object (the React data of a message).
   function fromObject(o) {
     const rec = {};
-    if (!S.debugShape) S.debugShape = shape(o);
+    if (!S.debugShape) S.debugShape = { ...shape(o), sender: shape(o.sender, -2) };
     const s = o.sender;
-    rec.senderId = str(s?.userId) ?? str(s) ?? null;
+    rec.senderId = idOf(s?.userId) ?? idOf(s) ?? null;
     if (s && typeof s === 'object') {
       for (const k of Object.keys(s)) if (/name|screen|handle/i.test(k) && typeof s[k] === 'string') rec.senderName = rec.senderName || s[k];
     }
     let text = o.messageText ?? o.text;
     if (text == null) for (const k of Object.keys(o)) if (/text/i.test(k) && typeof o[k] === 'string') { text = o[k]; break; }
     rec.text = typeof text === 'string' ? text : str(text);
-    rec.seq = longs(o.sequenceNumber?.num ?? o.sequenceNumber)[0] ?? null;
+    rec.seq = idOf(o.sequenceNumber?.num) ?? idOf(o.sequenceNumber) ?? null;
     rec.time = timeOf(o);
     rec.isSent = typeof o.isSent === 'boolean' ? o.isSent : null;
     rec.hasMedia = rec.hasMedia || !!(o.attachments?.length || o.attachment || o.attachmentCategory);
@@ -165,6 +193,10 @@
     const textEl = el.querySelector(`[data-testid="message-text-${id}"]`) || root.querySelector(`[data-testid="message-text-${id}"]`);
     const rec = { id, domText: textEl ? textEl.innerText.trim() : null };
     rec.hasMedia = !!el.querySelector('img:not([src^="data:"]), video, audio');
+    // Layout fallback: your own messages sit on the right of the list.
+    const sc = root.querySelector('[data-testid="dm-message-scroller"]')?.getBoundingClientRect();
+    const r = (textEl || el).getBoundingClientRect();
+    if (sc && r.width > 0 && r.width < sc.width * 0.9) rec.mine = (r.left + r.right) / 2 > (sc.left + sc.right) / 2;
     const o = messageObject(el, id);
     if (o) Object.assign(rec, fromObject(o), { hasMedia: rec.hasMedia });
     return rec;
@@ -313,7 +345,7 @@
 
   // --------------------------------------------------------------- export
   // Missing values sort last.
-  const cmp = (x, y) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : x - y);
+  const cmp = (x, y) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : typeof x === 'string' ? (BigInt(x) < BigInt(y) ? -1 : BigInt(x) > BigInt(y) ? 1 : 0) : x - y);
 
   function messages() {
     return [...S.msgs.values()].sort(
@@ -326,13 +358,23 @@
     return root?.querySelector('[data-testid="dm-conversation-username"]')?.innerText.trim().replace(/\s+/g, ' ') || null;
   }
 
+  // Your id: from the twid cookie, else learned from a message of yours seen on screen.
+  function meId() {
+    const c = myId();
+    if (c) return c;
+    for (const m of S.msgs.values()) if (m.mine === true && m.senderId) return m.senderId;
+    return null;
+  }
+
   function who(m) {
-    const me = myId();
-    if (m.senderId && me && m.senderId === me) return T.me;
-    if (m.senderName) return m.senderName;
+    const me = meId();
     const group = (convId() || '').startsWith('g');
-    if (!group && m.senderId && me) return otherName() || m.senderId;
-    return m.senderId || '?';
+    if (m.senderId && me) {
+      if (m.senderId === me) return T.me;
+      return m.senderName || (group ? m.senderId : otherName() || m.senderId);
+    }
+    if (typeof m.mine === 'boolean') return m.mine ? T.me : m.senderName || (group ? '?' : otherName() || '?');
+    return m.senderName || m.senderId || '?';
   }
 
   const textOf = (m) => m.text ?? m.domText ?? '';
@@ -354,7 +396,7 @@
   function exportJson() {
     const data = {
       conversationId: convId(),
-      me: myId(),
+      me: meId(),
       other: otherName(),
       exportedAt: new Date().toISOString(),
       messages: messages().map((m) => ({
@@ -384,7 +426,7 @@
 
   function exportCsv() {
     const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = messages().map((m) => [m.id, m.seq, iso(m.time), m.senderId, who(m), textOf(m), m.hasMedia ? 'oui' : ''].map(q).join(','));
+    const rows = messages().map((m) => [m.id, m.seq, iso(m.time), m.senderId, who(m), textOf(m), m.hasMedia ? (FR ? 'oui' : 'yes') : ''].map(q).join(','));
     download(fileBase() + '.csv', '﻿' + ['id,seq,time,sender_id,sender,text,media', ...rows].join('\n'), 'text/csv');
   }
 
