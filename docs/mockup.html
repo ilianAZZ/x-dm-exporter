@@ -30,7 +30,10 @@
   /* the extension's panel, same styles as content.js */
   #panel { position: fixed; left: 12px; bottom: 12px; width: 270px; padding: 10px; background: #111; color: #eee; border: 1px solid #333; border-radius: 6px; font: 12px system-ui, sans-serif; box-shadow: 0 6px 24px rgba(0,0,0,.6); }
   #panel .t { font: 700 13px system-ui, sans-serif; }
-  #panel .s { margin: 6px 0 8px; }
+  #panel .s { margin: 6px 0 4px; }
+  #panel .o { color: #9aa0a6; margin-bottom: 4px; }
+  #panel .h { display: flex; align-items: center; justify-content: space-between; }
+  #panel button.c { width: 24px; height: 24px; padding: 0; font: 700 16px system-ui, sans-serif; line-height: 16px; }
   #panel .r { display: flex; gap: 6px; margin-top: 6px; }
   #panel button { font: 600 12px system-ui, sans-serif; padding: 6px 8px; border: 1px solid #3a3a3a; border-radius: 4px; background: #1c1c1c; color: #eee; }
   #panel button.run { background: #f5f5f0; color: #111; }
@@ -64,8 +67,9 @@
     <div class="file"><div class="fn">x-dm-conversation-2026-12-17.txt</div>[03/03/2021 18:02] Sam Rivera: hey! is this still your number?<br>[03/03/2021 18:05] Me: yes it is, long time no see<br>[03/03/2021 18:06] Sam Rivera: we should catch up, coffee next week?<br>…<br>[17/12/2026 21:40] Sam Rivera: see you on saturday then</div>
   </div>
   <div id="panel">
-    <div class="t">DM Exporter for X</div>
+    <div class="h"><div class="t">DM Exporter for X v1.1.0</div><button class="c">–</button></div>
     <div class="s">Done: 1284 messages (1284 with React data). Export.</div>
+    <div class="o">Oldest : 03/03/2021 18:02:41 · "hey! is this still your number?"</div>
     <div class="r"><button class="run">Scroll up + extract</button><button>Stop</button></div>
     <div class="r"><button>JSON</button><button>TXT</button><button>CSV</button></div>
   </div>

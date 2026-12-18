@@ -38,6 +38,8 @@ It works in Chrome, Edge, Brave and other Chromium browsers (Chrome 111 or later
 
 **Stop** interrupts the loading at any time. Whatever was loaded so far can still be exported.
 
+The panel shows the date of the **oldest message** collected, with its first words: if it matches the start of the conversation, the whole history was loaded. The **–** button collapses the panel into a small icon; click the icon to open it again.
+
 The panel is in French when the browser is in French, in English otherwise.
 
 ### Output

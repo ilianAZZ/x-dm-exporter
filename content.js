@@ -13,11 +13,11 @@
   if (window.__xdmx) return;
 
   const S = (window.__xdmx = { msgs: new Map(), running: false, debugShape: null, loaders: new Set(), textKey: null });
-  const VERSION = '1.0.2'; // keep in step with manifest.json
+  const VERSION = '1.1.0'; // keep in step with manifest.json
   const FR = /^fr\b/i.test(navigator.language || '');
   const T = FR
-    ? { noList: 'Zone des messages introuvable : ouvre une conversation.', loading: (n, k) => `Remontée... ${n} messages${k ? ` (vérif ${k}/4)` : ''}`, done: (n, r) => `Terminé : ${n} messages (${r} avec données React). Exporte.`, me: 'Moi', media: 'média', ready: 'Prêt.', run: 'Remonter + extraire' }
-    : { noList: 'Message list not found: open a conversation.', loading: (n, k) => `Loading history... ${n} messages${k ? ` (check ${k}/4)` : ''}`, done: (n, r) => `Done: ${n} messages (${r} with React data). Export.`, me: 'Me', media: 'media', ready: 'Ready.', run: 'Scroll up + extract' };
+    ? { noList: 'Zone des messages introuvable : ouvre une conversation.', loading: (n, k) => `Remontée... ${n} messages${k ? ` (vérif ${k}/4)` : ''}`, done: (n, r) => `Terminé : ${n} messages (${r} avec données React). Exporte.`, me: 'Moi', media: 'média', ready: 'Prêt.', run: 'Remonter + extraire', oldest: 'Plus ancien', collapse: 'Réduire', expand: 'Ouvrir DM Exporter' }
+    : { noList: 'Message list not found: open a conversation.', loading: (n, k) => `Loading history... ${n} messages${k ? ` (check ${k}/4)` : ''}`, done: (n, r) => `Done: ${n} messages (${r} with React data). Export.`, me: 'Me', media: 'media', ready: 'Ready.', run: 'Scroll up + extract', oldest: 'Oldest', collapse: 'Collapse', expand: 'Open DM Exporter' };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const MSG_RE = /^message-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
   const SKIP = new Set(['_owner', '_store', 'return', 'child', 'sibling', 'stateNode', 'alternate', '_debugOwner', 'ref', 'children']);
@@ -467,9 +467,52 @@
   }
 
   // ------------------------------------------------------------------ UI
-  let statusEl;
+  let statusEl, oldestEl, iconEl;
   const buttons = [];
-  const status = (t) => statusEl && (statusEl.textContent = t);
+  const status = (t) => {
+    if (statusEl) statusEl.textContent = t;
+    if (iconEl) iconEl.title = t;
+    showOldest();
+  };
+
+  // Date of the oldest message collected: tells at a glance whether the
+  // history really went back to the start.
+  function showOldest() {
+    if (!oldestEl) return;
+    const first = S.msgs.size ? messages()[0] : null;
+    if (!first) return (oldestEl.textContent = '');
+    const words = textOf(first).replace(/\s+/g, ' ').slice(0, 40);
+    oldestEl.textContent = `${T.oldest} : ${local(first.time) || '?'}${words ? ` · "${words}${textOf(first).length > 40 ? '…' : ''}"` : ''}`;
+  }
+
+  // Small square button that stands for the collapsed panel.
+  function makeIcon() {
+    const b = document.createElement('button');
+    b.id = 'xdmx-icon';
+    b.title = T.expand;
+    b.setAttribute('aria-label', T.expand);
+    Object.assign(b.style, {
+      position: 'fixed', left: '12px', bottom: '12px', zIndex: 2147483647, width: '40px', height: '40px', padding: '0',
+      background: '#111', border: '1px solid #333', borderRadius: '8px', cursor: 'pointer', display: 'none',
+      alignItems: 'center', justifyContent: 'center',
+    });
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 128 128');
+    svg.setAttribute('width', '32');
+    svg.setAttribute('height', '32');
+    const add = (tag, attrs) => {
+      const e = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+      svg.appendChild(e);
+    };
+    add('rect', { x: 18, y: 22, width: 62, height: 22, rx: 11, fill: '#3a3f44' });
+    add('rect', { x: 58, y: 52, width: 52, height: 22, rx: 11, fill: '#f5f5f0' });
+    add('rect', { x: 58, y: 80, width: 12, height: 16, fill: '#1d9bf0' });
+    add('path', { d: 'M48 96 L80 96 L64 114 Z', fill: '#1d9bf0' });
+    b.appendChild(svg);
+    return b;
+  }
   const setBusy = (b) => buttons.forEach((btn) => (btn.disabled = b && btn.dataset.role !== 'stop'));
 
   function button(label, onClick, role = '') {
@@ -498,20 +541,45 @@
       position: 'fixed', left: '12px', bottom: '12px', zIndex: 2147483647, width: '270px', padding: '10px',
       background: '#111', color: '#eee', border: '1px solid #333', borderRadius: '6px', font: '12px system-ui, sans-serif', display: 'none',
     });
+    const head = document.createElement('div');
+    Object.assign(head.style, { display: 'flex', alignItems: 'center', justifyContent: 'space-between' });
     const title = document.createElement('div');
     title.textContent = `DM Exporter for X v${VERSION}`;
     title.style.font = '700 13px system-ui, sans-serif';
+    const collapse = document.createElement('button');
+    collapse.textContent = '–';
+    collapse.title = T.collapse;
+    collapse.setAttribute('aria-label', T.collapse);
+    Object.assign(collapse.style, {
+      font: '700 16px system-ui, sans-serif', lineHeight: '16px', width: '24px', height: '24px', padding: '0',
+      border: '1px solid #3a3a3a', borderRadius: '4px', background: '#1c1c1c', color: '#eee', cursor: 'pointer',
+    });
+    head.append(title, collapse);
     statusEl = document.createElement('div');
-    statusEl.style.margin = '6px 0 8px';
+    statusEl.style.margin = '6px 0 4px';
     statusEl.textContent = T.ready;
+    oldestEl = document.createElement('div');
+    Object.assign(oldestEl.style, { color: '#9aa0a6', marginBottom: '4px', overflowWrap: 'anywhere' });
     const row1 = document.createElement('div');
     const row2 = document.createElement('div');
     for (const r of [row1, row2]) Object.assign(r.style, { display: 'flex', gap: '6px', marginTop: '6px' });
     row1.append(button(T.run, run, 'run'), button('Stop', () => (S.running = false), 'stop'));
     row2.append(button('JSON', exportJson), button('TXT', exportTxt), button('CSV', exportCsv));
-    p.append(title, statusEl, row1, row2);
-    document.body.appendChild(p);
-    setInterval(() => (p.style.display = convId() ? 'block' : 'none'), 1000);
+    p.append(head, statusEl, oldestEl, row1, row2);
+    iconEl = makeIcon();
+    // Collapsed state lives in memory only: the extension stores nothing.
+    let collapsed = false;
+    const render = () => {
+      const on = !!convId();
+      p.style.display = on && !collapsed ? 'block' : 'none';
+      iconEl.style.display = on && collapsed ? 'flex' : 'none';
+      if (on && !collapsed && !S.running) showOldest();
+    };
+    collapse.addEventListener('click', () => { collapsed = true; render(); });
+    iconEl.addEventListener('click', () => { collapsed = false; render(); });
+    document.body.append(p, iconEl);
+    render();
+    setInterval(render, 1000);
   }
 
   if (document.body) mountPanel();
